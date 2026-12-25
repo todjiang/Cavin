@@ -2,7 +2,7 @@ import { layoutConfig } from './config'
 import type { LayoutConfig } from './config'
 import type { SchemaAdapter } from './adapter'
 import type { CavinNode, TreeMutationError, World } from './types'
-import type { CavinEdge } from './edges'
+import type { CavinEdge, EdgeDetails } from './edges'
 import type { RelationValidationError } from './ontology'
 import { ontologyRelation, validateRelation } from './ontology'
 import { deriveWorld, promoteToRootNodes, reparentNodes } from './layout'
@@ -37,7 +37,9 @@ export type Command<TAttr = unknown> =
   /** Cascade delete: node + descendants, minus locked branches. */
   | { type: 'remove'; id: string }
   /** Create a directed ontology fact. */
-  | { type: 'connect'; from: string; to: string; predicate: string }
+  | { type: 'connect'; from: string; to: string; predicate: string; details?: EdgeDetails }
+  /** Replace just the annotations on a confirmed relation. */
+  | { type: 'updateEdge'; id: string; details: EdgeDetails }
   | { type: 'confirmEdge'; edge: CavinEdge }
   | { type: 'removeEdge'; id: string }
 
@@ -298,6 +300,22 @@ export function applyCommand<TAttr>(
       }
     }
 
+    case 'updateEdge': {
+      const old = confirmed.find((e) => e.id === cmd.id)
+      if (!old) return { ok: false, error: 'missing' }
+      if (node(world, old.from)?.state.locked) return { ok: false, error: 'locked-node' }
+      if (node(world, old.to)?.state.locked) return { ok: false, error: 'locked-target' }
+      const edge = { ...old, strength: cmd.details.strength, properties: cmd.details.properties }
+      const validation = validateRelation(world.nodeById, edge, adapter)
+      if (!validation.ok) return validation
+      const edges = confirmed.map((item) => item === old ? edge : item)
+      return {
+        ok: true,
+        world: deriveWorld(world.nodes, adapter, world, edges, config, resolveSuggested(world.nodes)),
+        notice: { kind: 'saved' },
+      }
+    }
+
     case 'connect': {
       const { from, to, predicate } = cmd
       const relation = adapter.ontology
@@ -309,6 +327,8 @@ export function applyCommand<TAttr>(
         to,
         createdAt: Date.now(),
         label: relation?.label,
+        strength: cmd.details?.strength,
+        properties: cmd.details?.properties,
         predicate,
       }
       const validation = validateRelation(world.nodeById, edge, adapter)
@@ -339,6 +359,8 @@ export function applyCommand<TAttr>(
           to,
           createdAt: cmd.edge.createdAt,
           label: cmd.edge.label,
+          strength: cmd.edge.strength,
+          properties: cmd.edge.properties,
           ...(cmd.edge.predicate ? { predicate: cmd.edge.predicate } : {}),
         },
       ]

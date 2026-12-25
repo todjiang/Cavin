@@ -8,8 +8,9 @@ import { DimensionSlider } from './DimensionSlider'
  * LOD/font sliders. Copy is adapter-driven (noun); the counts are generic
  * (nodes · deepest-level groups · top-level groups).
  */
-export function Hud() {
+export function Hud({ hideReset }: { hideReset?: boolean }) {
   const { adapter, title, view: useView, world: useWorld } = useCavin()
+  const [tuning, setTuning] = useState(false)
   const zoom = useView((s) => s.cam.zoom)
   const zRooms = useView((s) => s.zRooms)
   const zCards = useView((s) => s.zCards)
@@ -58,7 +59,7 @@ export function Hud() {
   return (
     <div className="hud">
       <div className="hud-top">
-        <div className="hud-panel">
+        <div className={'hud-panel' + (tuning ? ' show-tuning' : '')}>
           <div className="hud-title">CAVIN{title ? ` · ${title}` : ''}</div>
           <div className="hud-breadcrumb">{breadcrumb || '—'}</div>
           <div className="hud-counts">
@@ -66,6 +67,8 @@ export function Hud() {
             zoom {(zoom * 100).toFixed(0)}%
           </div>
           <div className="hud-actions">
+            <button className="hud-button tuning-toggle" aria-expanded={tuning}
+              onClick={() => setTuning(!tuning)}>Display</button>
             <button
               className="hud-button"
               title={`New ${adapter.noun} at the viewport center (N)`}
@@ -85,13 +88,13 @@ export function Hud() {
                 export JSON-LD
               </button>
             )}
-            <button
+            {!hideReset && <button
               className={`hud-button${arming ? ' danger' : ''}`}
               title="Clear saved edits and restore the seeded demo data"
               onClick={onReset}
             >
               {arming ? 'reset — sure?' : 'reset demo'}
-            </button>
+            </button>}
           </div>
           <label className="hud-slider">
             <span>group labels @ zoom ≥ {zRooms.toFixed(2)}</span>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CavinNode } from '@cavin/core'
-import { deriveWorld, layoutConfig } from '@cavin/core'
+import { deriveWorld, layoutConfig, TIME_ALL } from '@cavin/core'
 import { buildPalette, paletteMemo } from './presentation'
 import { formatTimeValue, timeDomainOf } from './ui/time'
 
@@ -27,6 +27,15 @@ const timedAdapter = {
 
 const plainAdapter = { ...timedAdapter, fields: timedAdapter.fields.slice(0, 1) }
 
+const pointAdapter = {
+  ...timedAdapter,
+  timeAxis: {
+    domain: [2000, 2030] as [number, number],
+    step: 1,
+    factorOf: (n: CavinNode<Attrs>, year: number) => (n.attributes.year >= year ? 1 : 0),
+  },
+}
+
 const nodes: CavinNode<Attrs>[] = [
   { id: 'a', position: [0, 0], groupPath: ['X'], attributes: { title: 'a', year: 2010 }, state: {} },
   { id: 'b', position: [1, 0], groupPath: ['Y'], attributes: { title: 'b', year: 2020 }, state: {} },
@@ -51,10 +60,23 @@ describe('buildPalette', () => {
     // Mid-range node: bright at the start of the sweep, dimmed past it.
     expect(p.timeDim(nodes[2], 0)).toBe(1)
     expect(p.timeDim(nodes[2], 1)).toBe(0)
+    expect(p.timeVisible(nodes[2], 1)).toBe(true) // recency dims, never hides
     // At mid-sweep the newer node stays brighter than the older one.
     expect(p.timeDim(nodes[1], 0.5)).toBeGreaterThan(p.timeDim(nodes[0], 0.5))
     const p2 = buildPalette(plainAdapter, deriveWorld(nodes, plainAdapter), layoutConfig)
     expect(p2.timeDim(nodes[0], 0)).toBe(1)
+  })
+
+  it('evaluates an absolute point axis and hides only factor-0 nodes', () => {
+    const world = deriveWorld(nodes, pointAdapter)
+    const p = buildPalette(pointAdapter, world, layoutConfig)
+    expect(p.timeDim(nodes[0], 0)).toBe(1) // 2010 >= selected 2000
+    expect(p.timeVisible(nodes[0], 0.5)).toBe(false) // 2010 < selected 2015
+    expect(p.timeVisible(nodes[2], 0.5)).toBe(true) // inclusive at 2015
+    expect(p.timeDim(nodes[2], 0.5)).toBe(1)
+    expect(p.timeVisible(nodes[1], 1)).toBe(false)
+    expect(p.timeDim(nodes[1], TIME_ALL)).toBe(1)
+    expect(p.timeVisible(nodes[1], TIME_ALL)).toBe(true)
   })
 })
 
@@ -84,6 +106,7 @@ describe('time helpers', () => {
 
   it('resolves the world time domain only when the adapter declares a time axis', () => {
     expect(timeDomainOf(nodes, timedAdapter)).toEqual([2010, 2020])
+    expect(timeDomainOf(nodes, pointAdapter)).toEqual([2000, 2030])
     expect(timeDomainOf(nodes, plainAdapter)).toBeNull()
   })
 })

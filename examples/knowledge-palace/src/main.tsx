@@ -1,3 +1,4 @@
+import { Designer } from './Designer'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { CavinCanvas, createLocalStorageCavinStorage } from '@cavin/react'
@@ -14,10 +15,13 @@ const storage = createLocalStorageCavinStorage(PALACE_STORAGE_KEY, knowledgeAdap
 })
 
 // The seed is built once per mount; "reset demo" re-derives from it.
-const seed = seedPalaceNodes()
+const designer = new URLSearchParams(location.search).has('designer')
+const seed = designer ? [] : seedPalaceNodes()
+if (designer) document.title = 'Cavin — Schema designer'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
+    {designer ? <Designer /> : <>
     <CavinCanvas
       adapter={knowledgeAdapter}
       storage={storage}
@@ -26,5 +30,7 @@ createRoot(document.getElementById('root')!).render(
       urlSync
       viewStorageKey="cavin-view-v1"
     />
+    <a className="designer-link" href="?designer">Schema designer</a>
+    </>}
   </StrictMode>,
 )

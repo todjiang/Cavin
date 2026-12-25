@@ -3,6 +3,8 @@ import type { CavinNode, FieldDescriptor } from '@cavin/core'
 import { bodyOf, fieldValueOf, labelOf, subtree, tagsOf, timeFieldOf, timeOf } from '@cavin/core'
 import { useCavin } from '../context'
 import { buildPalette } from '../presentation'
+import { EdgeAnnotations } from './EdgeFields'
+import { RelationshipExplorer } from './RelationshipExplorer'
 import { RelationEditor } from './RelationEditor'
 import { formatTimeValue, timeDomainOf } from './time'
 
@@ -38,11 +40,12 @@ export function DetailPanel() {
   const timeField = timeFieldOf(adapter)
 
   /** The edit form is generated from the adapter's editable field descriptors. */
-  const EDITABLE = adapter.fields.filter((f) => f.kind !== 'readonly')
+  const node = selectedId ? world.nodeById.get(selectedId) : undefined
+  const extra = node ? adapter.extraFieldsOf?.(node) ?? [] : []
+  const EDITABLE = [...adapter.fields, ...extra].filter((f) => f.kind !== 'readonly')
   /** The first text-kind field is the label field — required, autofocused. */
   const LABEL_FIELD = EDITABLE.find((f) => f.kind === 'text')
 
-  const node = selectedId ? world.nodeById.get(selectedId) : undefined
   const editing = !!node && editingId === node.id
 
   const [drafts, setDrafts] = useState<Record<string, string>>({})
@@ -55,6 +58,7 @@ export function DetailPanel() {
   /** A field's current value as edit-draft text (tags are comma-joined). */
   const fieldDraft = (f: { key: string; kind: string }, n: CavinNode): string => {
     const v = fieldValueOf(n, f as FieldDescriptor)
+    if (f.kind === 'number' && typeof v === 'number') return String(v)
     if (f.kind === 'tags') return Array.isArray(v) ? (v as string[]).join(', ') : ''
     return typeof v === 'string' ? v : ''
   }
@@ -136,6 +140,16 @@ export function DetailPanel() {
     const patch: Record<string, unknown> = {}
     for (const f of EDITABLE) {
       const raw = drafts[f.key] ?? ''
+      if (extra.includes(f) && raw === fieldDraft(f, node)) continue
+      if (f.kind === 'number') {
+        if (raw === fieldDraft(f, node)) continue
+        if (!raw.trim() || !Number.isFinite(Number(raw))) {
+          useWorld.getState().toast(`${f.label} requires a number`)
+          return
+        }
+        patch[f.key] = Number(raw)
+        continue
+      }
       patch[f.key] =
         f.kind === 'tags'
           ? raw
@@ -161,6 +175,7 @@ export function DetailPanel() {
   const dirty = editing && EDITABLE.some((f) => (drafts[f.key] ?? '') !== fieldDraft(f, node))
 
   const nodeTime = timeField ? timeOf(adapter, node) : undefined
+  const nodeTimeSummary = adapter.timeAxis?.formatNode?.(node)
 
   return (
     <div className="detail-panel" style={{ borderColor: palette.nodeColor(node) }}>
@@ -212,12 +227,15 @@ export function DetailPanel() {
                 }}
               />
             ) : (
+              <label key={f.key} className={extra.includes(f) ? 'edge-field' : undefined}>
+                {extra.includes(f) && f.label}
               <input
-                key={f.key}
+                aria-label={f.label}
+                inputMode={f.kind === 'number' ? 'decimal' : undefined}
                 ref={f === LABEL_FIELD ? labelRef : undefined}
                 className="detail-input"
                 value={drafts[f.key] ?? ''}
-                placeholder={f.kind === 'text' ? f.label : f.placeholder}
+                placeholder={f.kind === 'text' ? f.label : f.placeholder ?? f.label}
                 autoFocus={f === LABEL_FIELD}
                 onChange={(e) => setDrafts((d) => ({ ...d, [f.key]: e.target.value }))}
                 onKeyDown={(e) => {
@@ -225,6 +243,7 @@ export function DetailPanel() {
                   if (e.key === 'Escape') cancel()
                 }}
               />
+              </label>
             )
           })}
           <div className="detail-actions">
@@ -249,10 +268,28 @@ export function DetailPanel() {
         </div>
       ) : (
         <>
+          {adapter.ontology && adapter.typeOf && (
+            <div className="detail-date">{adapter.ontology.classes.find((item) => item.id === adapter.typeOf?.(node))?.label}</div>
+          )}
           <h2 className="detail-title">{labelOf(adapter, node)}</h2>
-          <p className="detail-body">
-            {bodyOf(adapter, node) || <span className="detail-empty">no content yet</span>}
-          </p>
+          {adapter.fields.some((field) => field.kind === 'multiline') && (
+            <p className="detail-body">
+              {bodyOf(adapter, node) || <span className="detail-empty">no content yet</span>}
+            </p>
+          )}
+          {extra.map((field) => {
+            const value = fieldValueOf(node, field)
+            return value == null || value === '' ? null : (
+              <div key={field.key} className="detail-date">{field.label} · {String(value)}</div>
+            )
+          })}
+          {adapter.fields.map((field) => {
+            if (field.kind !== 'number' || field.time) return null
+            const value = fieldValueOf(node, field)
+            return typeof value === 'number' ? (
+              <div key={field.key} className="detail-date">{field.label} · {value}</div>
+            ) : null
+          })}
           <div className="detail-tags">
             {tagsOf(adapter, node).map((t) => (
               <span key={t} className="tag">
@@ -260,6 +297,7 @@ export function DetailPanel() {
               </span>
             ))}
           </div>
+          {nodeTimeSummary && <div className="detail-date">{nodeTimeSummary}</div>}
           {timeField && nodeTime !== undefined && timeDomain && (
             <div className="detail-date">
               {timeField.label.toLowerCase()} {formatTimeValue(nodeTime, timeDomain)}
@@ -351,11 +389,18 @@ export function DetailPanel() {
             </div>
           )}
 
+          {!!adapter.relationshipViews?.length && (
+            <RelationshipExplorer nodeId={node.id} views={adapter.relationshipViews} />
+          )}
+
           {connections.length > 0 && (
             <div className="detail-children">
               <div className="detail-children-title">connections · {connections.length}</div>
-              {confirmedConnections.map(({ edge, other }) => (
-                <div key={edge.id} className="detail-child-row">
+              {confirmedConnections.map(({ edge, other }) => {
+                const relation = adapter.ontology?.relations.find((r) => r.id === edge.predicate)
+                return (
+                <div key={edge.id}>
+                <div className="detail-child-row">
                   <button className="detail-ancestor-link" onClick={() => select(other.id)}>
                     {labelOf(adapter, other)}
                   </button>
@@ -377,7 +422,11 @@ export function DetailPanel() {
                     Unlink
                   </button>
                 </div>
-              ))}
+                {relation && <EdgeAnnotations edge={edge} relation={relation}
+                  locked={!!(node.state.locked || other.state.locked)} />}
+                </div>
+                )
+              })}
               {suggestedConnections.map(({ edge, other }) => (
                 <div key={edge.id} className="detail-child-row">
                   <button

@@ -1,3 +1,7 @@
+import type { EdgeDetails } from './edges'
+import { applyCommand } from './commands'
+import { relationshipLevels } from './relationships'
+import { indexEdgesByNode, mergeEdges } from './edges'
 import { describe, expect, it } from 'vitest'
 import type { SchemaAdapter } from './adapter'
 import { deriveWorld } from './layout'
@@ -125,5 +129,71 @@ describe('worldToJsonLd', () => {
     const plain: SchemaAdapter<Attrs> = { ...adapter, ontology: undefined, typeOf: undefined }
     const world = deriveWorld(nodes, plain)
     expect(worldToJsonLd(world, plain)).toEqual({ '@context': {}, '@graph': [] })
+  })
+})
+
+describe('relationshipLevels', () => {
+  const people = ['a', 'b', 'c', 'd'].map((id) => node(id, 'Person'))
+  const edges = ['ab', 'bc', 'ca', 'ad', 'dc'].map((id) => ({
+    id, from: id[0], to: id[1], predicate: 'mentorOf', createdAt: 0,
+  }))
+  const world = deriveWorld(people, adapter, undefined, edges)
+  it('deduplicates converging paths, excludes cycles and honors depth', () => {
+    const query = { direction: 'outgoing' } as const
+    const levels = relationshipLevels(world, 'a', 5, query)
+    expect(levels.map((level) => level.map((hit) => hit.id))).toEqual([['b', 'd'], ['c']])
+    expect(levels[1][0].via).toBe('b')
+    expect(relationshipLevels(world, 'a', 1, query)).toEqual(levels.slice(0, 1))
+    expect(relationshipLevels(world, 'a', 3, { predicates: ['locatedIn'] })).toEqual([])
+    expect(relationshipLevels(world, 'missing', 3)).toEqual([])
+  })
+  it('keeps associations two-way and suggestions opt-in', () => {
+    const links = mergeEdges([{ ...edges[0], predicate: undefined }],
+      [{ ...edges[1], predicate: undefined }], new Set(['a', 'b', 'c']))
+    const graph = { ...world, edges: links, edgesByNode: indexEdgesByNode(links) }
+    expect(relationshipLevels(graph, 'b', 1, { direction: 'outgoing' })[0].map((h) => h.id)).toEqual(['a'])
+    expect(relationshipLevels(graph, 'b', 1, { includeSuggestions: true })[0]).toHaveLength(2)
+  })
+})
+
+describe('relationship annotations', () => {
+  const annotated: SchemaAdapter<Attrs> = {
+    ...adapter,
+    ontology: { ...ontology, relations: [{
+      ...ontology.relations[0], strength: { label: 'Trust', min: -5, max: 5 },
+      properties: [
+        { key: 'active', label: 'Active', kind: 'boolean' },
+        { key: 'year', label: 'Year', kind: 'number' },
+        { key: 'source', label: 'Source', kind: 'text' },
+      ],
+    }] },
+  }
+  const initial = deriveWorld(nodes, annotated)
+  const triple = { from: 'ruler', to: 'person', predicate: 'hasRetainer' }
+  const details = { strength: 0, properties: { active: false, year: 0, source: 'archive' } }
+  it('preserves identity through edits and supports clearing all optional values', () => {
+    const connected = applyCommand(initial, { type: 'connect', ...triple, details }, annotated).world!
+    const { id, createdAt } = connected.edges[0]
+    expect(connected.edges[0]).toMatchObject(details)
+    const changed = applyCommand(connected, { type: 'updateEdge', id, details: { strength: -5 } }, annotated).world!
+    expect(changed.edges[0]).toMatchObject({ id, createdAt, ...triple, strength: -5 })
+    expect(changed.edges[0].properties).toBeUndefined()
+    expect(connected.edges[0]).toMatchObject(details)
+    const cleared = applyCommand(changed, { type: 'updateEdge', id, details: {} }, annotated).world!
+    expect(cleared.edges[0].strength).toBeUndefined()
+  })
+  it('validates confirmations, updates, locks and imported values', () => {
+    const edge = { ...triple, ...details, id: 'fact', createdAt: 0 }
+    const confirmed = applyCommand(initial, { type: 'confirmEdge', edge }, annotated).world!
+    expect(confirmed.edges[0]).toMatchObject(details)
+    const cases: EdgeDetails[] = [{ strength: 6 }, { strength: NaN }, { properties: { active: 'false' } },
+      { properties: { year: Infinity } }, { properties: { unknown: 'x' } }]
+    for (const invalid of cases) {
+      expect(applyCommand(confirmed, { type: 'updateEdge', id: 'fact', details: invalid }, annotated).error)
+        .toBe('invalid-details')
+      expect(deriveWorld(nodes, annotated, undefined, [{ ...edge, ...invalid }]).edges).toHaveLength(0)
+    }
+    const locked = applyCommand(confirmed, { type: 'setLocked', id: 'person', locked: true }, annotated).world!
+    expect(applyCommand(locked, { type: 'updateEdge', id: 'fact', details: {} }, annotated).error).toBe('locked-target')
   })
 })

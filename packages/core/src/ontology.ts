@@ -1,3 +1,4 @@
+import type { EdgeDetails } from './edges'
 import type { SchemaAdapter } from './adapter'
 import type { CavinNode, World } from './types'
 
@@ -14,7 +15,15 @@ export interface OntologyClass {
   parent?: string
 }
 
+export interface RelationProperty {
+  key: string
+  label: string
+  kind: 'text' | 'number' | 'boolean'
+}
+
 export interface OntologyRelation {
+  strength?: { label: string; min: number; max: number }
+  properties?: RelationProperty[]
   id: string
   iri: string
   label: string
@@ -39,6 +48,7 @@ export type RelationValidationError =
   | 'unknown-node-type'
   | 'invalid-domain'
   | 'invalid-range'
+  | 'invalid-details'
 
 export type RelationValidationResult =
   | { ok: true }
@@ -51,7 +61,7 @@ export function ontologyRelation(
   return schema.relations.find((relation) => relation.id === predicate)
 }
 
-function isA(schema: OntologySchema, actual: string, expected: string): boolean {
+export function isA(schema: OntologySchema, actual: string, expected: string): boolean {
   const seen = new Set<string>()
   let current: string | undefined = actual
   while (current && !seen.has(current)) {
@@ -66,18 +76,40 @@ function isA(schema: OntologySchema, actual: string, expected: string): boolean 
     without a predicate remain ordinary, undirected Cavin associations. */
 export function validateRelation<TAttr>(
   nodeById: ReadonlyMap<string, CavinNode<TAttr>>,
-  edge: { from: string; to: string; predicate?: string },
+  edge: EdgeDetails & { from: string; to: string; predicate?: string },
   adapter: SchemaAdapter<TAttr>,
 ): RelationValidationResult {
   const from = nodeById.get(edge.from)
   const to = nodeById.get(edge.to)
   if (!from || !to) return { ok: false, error: 'missing' }
   if (edge.from === edge.to) return { ok: false, error: 'self' }
-  if (!edge.predicate) return { ok: true }
+  if (!edge.predicate) return edge.strength === undefined && edge.properties === undefined
+    ? { ok: true } : { ok: false, error: 'invalid-details' }
 
   const schema = adapter.ontology
   const relation = schema && ontologyRelation(schema, edge.predicate)
   if (!schema || !relation) return { ok: false, error: 'unknown-predicate' }
+
+  if (edge.strength !== undefined) {
+    const scale = relation.strength
+    if (!scale || !Number.isFinite(edge.strength) || !Number.isFinite(scale.min) ||
+        !Number.isFinite(scale.max) || scale.min >= scale.max ||
+        edge.strength < scale.min || edge.strength > scale.max) {
+      return { ok: false, error: 'invalid-details' }
+    }
+  }
+  if (edge.properties !== undefined) {
+    if (!edge.properties || typeof edge.properties !== 'object' || Array.isArray(edge.properties)) {
+      return { ok: false, error: 'invalid-details' }
+    }
+    for (const [key, value] of Object.entries(edge.properties)) {
+      const field = relation.properties?.find((item) => item.key === key)
+      if (!field || (field.kind === 'text' ? typeof value !== 'string'
+        : field.kind === 'number' ? !Number.isFinite(value) : typeof value !== 'boolean')) {
+        return { ok: false, error: 'invalid-details' }
+      }
+    }
+  }
 
   const fromType = adapter.typeOf?.(from)
   const toType = adapter.typeOf?.(to)

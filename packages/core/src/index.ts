@@ -6,16 +6,17 @@
  * imports from either.
  */
 export * from './types'
-export type { FieldDescriptor, SchemaAdapter } from './adapter'
+export * from './relationships'
+export type { FieldDescriptor, SchemaAdapter, TimeAxis, TimeAxisMarker } from './adapter'
 export type { LayoutConfig, DeepPartial } from './config'
 export { layoutConfig, mergeConfig } from './config'
 export { hsla } from './colors'
-export type { CavinEdge, WorldEdge } from './edges'
+export type { CavinEdge, WorldEdge, EdgeDetails } from './edges'
 export { edgePairKey, indexEdgesByNode, mergeEdges, suggestEdges, validateEdgeRecords } from './edges'
 export { subtree, subtreeFrom, deepestDepth, leafGroups, nearestGroup, groupsByDepth, orderParentsFirst } from './tree'
 export type { SubtreeOptions } from './tree'
 export { groupPathKey, nodeColorIndex } from './clusters'
-export { smoothstep, timeFactor } from './math'
+export { smoothstep, timeFactor, timePointAt, TIME_ALL } from './math'
 export { focusForSelection } from './selection'
 export { layoutNodes, deriveWorld } from './layout'
 export {
@@ -37,11 +38,12 @@ export { applyCommand } from './commands'
 export type {
   OntologyClass,
   OntologyRelation,
+  RelationProperty,
   OntologySchema,
   RelationValidationError,
   RelationValidationResult,
 } from './ontology'
-export { ontologyRelation, validateRelation, worldToJsonLd } from './ontology'
+export { isA, ontologyRelation, validateRelation, worldToJsonLd } from './ontology'
 export type { CavinStorage, WorldSnapshot } from './storage'
 export { createMemoryCavinStorage, decodeSnapshot, validateRecords } from './storage'
 export {

@@ -47,7 +47,7 @@ const isTypingTarget = (target: EventTarget | null): boolean => {
   // objects — anything Element-shaped with a tagName qualifies.
   const el = target as { tagName?: string; isContentEditable?: boolean } | null
   if (!el?.tagName) return false
-  return el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable === true
+  return el.tagName === 'SELECT' || el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable === true
 }
 
 /**

@@ -9,7 +9,7 @@ import type {
   MutationResult,
   SchemaAdapter,
 } from '@cavin/core'
-import { layoutConfig, mergeConfig } from '@cavin/core'
+import { layoutConfig, mergeConfig, TIME_ALL } from '@cavin/core'
 import { CavinContext } from './context'
 import type { CavinContextValue } from './context'
 import { createViewStore } from './view-store'
@@ -19,7 +19,8 @@ import { syncSelection } from './selection'
 import { defaultKeymap } from './keymap'
 import type { Keymap } from './keymap'
 import type { CavinRenderers } from './renderers'
-import { Board } from './board/Board'
+import { Explorer, LayoutBar, type Layout } from './ui/Explorer'
+import { Board, CanvasKeys } from './board/Board'
 import { Minimap } from './board/Minimap'
 import { Hud } from './ui/Hud'
 import { DetailPanel } from './ui/DetailPanel'
@@ -58,10 +59,12 @@ export interface CavinCanvasProps<TAttr> {
   keymap?: Partial<Keymap>
   /** Replace generated UI pieces (detail-form fields) without forking. */
   renderers?: CavinRenderers<TAttr>
+  hideReset?: boolean
   className?: string
 }
 
 export function CavinCanvas<TAttr>(props: CavinCanvasProps<TAttr>) {
+  const [mode, setMode] = useState<Layout>('Map')
   const [value] = useState(() => {
     // Resolve once per mount: the merged config is THE config for this
     // canvas — context, view store, world store and every render layer
@@ -74,6 +77,7 @@ export function CavinCanvas<TAttr>(props: CavinCanvasProps<TAttr>) {
       storageKey: props.viewStorageKey,
       urlSync: props.urlSync,
       config,
+      initialTimeT: props.adapter.timeAxis ? TIME_ALL : 0,
     })
     const keymap: Keymap = { ...defaultKeymap, ...props.keymap }
     return { adapter: props.adapter, title: props.title, config, view, keymap, renderers: props.renderers }
@@ -113,10 +117,16 @@ export function CavinCanvas<TAttr>(props: CavinCanvasProps<TAttr>) {
     <CavinContext.Provider value={{ ...value, ...stores } as unknown as CavinContextValue}>
       <ErrorBoundary>
         <div className={`app${props.className ? ` ${props.className}` : ''}`}>
-          <Board />
-          <Hud />
+          <CanvasKeys />
+          <LayoutBar mode={mode} change={setMode} />
           <SearchBox />
-          <Minimap />
+          <div className="canvas-workspace">
+            {mode === 'Map' ? <>
+              <Board />
+              <Hud hideReset={props.hideReset} />
+              <Minimap />
+            </> : <Explorer key={mode} mode={mode} />}
+          </div>
           <DetailPanel />
           <ToastStack />
         </div>

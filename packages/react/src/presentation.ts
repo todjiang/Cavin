@@ -1,5 +1,5 @@
 import type { CavinNode, GroupCluster, LayoutConfig, SchemaAdapter, World } from '@cavin/core'
-import { layoutConfig, nodeColorIndex, timeFactor, timeOf, timeRangeOf } from '@cavin/core'
+import { layoutConfig, nodeColorIndex, TIME_ALL, timeFactor, timeOf, timePointAt, timeRangeOf } from '@cavin/core'
 
 /**
  * Presentation cache: colors and time-dimming are derived from the adapter
@@ -13,6 +13,8 @@ export interface Palette<TAttr = unknown> {
   clusterHue: (cluster: GroupCluster) => number
   /** Time-dimension factor in [0,1]; 1 when the adapter declares no time axis. */
   timeDim: (node: CavinNode<TAttr>, timeT: number) => number
+  /** Absolute point axes hide factor-0 nodes; recency axes only dim them. */
+  timeVisible: (node: CavinNode<TAttr>, timeT: number) => boolean
 }
 
 export function buildPalette<TAttr>(
@@ -23,16 +25,23 @@ export function buildPalette<TAttr>(
   const colorIndex = nodeColorIndex(world, config)
   const range = timeRangeOf(world.nodes, adapter)
   const neutral = colorIndex.get('')!
+  const timeDim = (n: CavinNode<TAttr>, timeT: number): number => {
+    if (!range) return 1
+    if (adapter.timeAxis) {
+      if (timeT === TIME_ALL) return 1
+      const value = timePointAt(range, timeT, adapter.timeAxis.step)
+      return adapter.timeAxis.factorOf(n, value)
+    }
+    const t = timeOf(adapter, n)
+    if (t === undefined) return 1
+    return timeFactor(t, range, timeT)
+  }
   return {
     nodeColor: (n) => colorIndex.get(n.groupPath[0] ?? '')?.color ?? neutral.color,
     nodeHue: (n) => colorIndex.get(n.groupPath[0] ?? '')?.hue ?? neutral.hue,
     clusterHue: (c) => c.hue,
-    timeDim: (n, timeT) => {
-      if (!range) return 1
-      const t = timeOf(adapter, n)
-      if (t === undefined) return 1
-      return timeFactor(t, range, timeT)
-    },
+    timeDim,
+    timeVisible: (n, timeT) => !adapter.timeAxis || timeDim(n, timeT) > 0,
   }
 }
 

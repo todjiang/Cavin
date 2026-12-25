@@ -81,7 +81,7 @@ export const knowledgeAdapter: SchemaAdapter<KnowledgeAttrs> = {
     { key: 'title', label: 'Title', kind: 'text', placeholder: 'Untitled note' },
     { key: 'body', label: 'Body', kind: 'multiline', placeholder: 'Write the note…' },
     { key: 'tags', label: 'Tags', kind: 'tags', placeholder: 'tags, comma, separated' },
-    { key: 'createdAt', label: 'Created', kind: 'readonly', time: true },
+    { key: 'createdAt', label: 'Created', kind: 'readonly', time: true, timeFormat: 'timestamp' },
   ],
 
   validate(raw) {

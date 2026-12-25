@@ -341,7 +341,7 @@ Every place the UI currently dereferences a schema field gets its content throug
 | Dot/chip/cluster colors | `node.color`/`node.hue` | `adapter.colorOf` or default hue rotation |
 | Toasts | literal strings in the store | `MutationResult.notice.kind` → message table in the UI (`notices.ts`), interpolated with `adapter.noun` |
 | Hotkeys | N/C/L/Del/ESC in `Board.tsx` | one keymap module (`keymap.ts`), replaceable via the `keymap` prop |
-| Time slider | `createdAt` + module-load range | shown only if the adapter declares a numeric `kind: 'number'` field flagged as the time axis; range derived from data |
+| Time slider | `createdAt` + module-load range | shown only if the adapter declares a numeric field flagged as the time axis; range derived from data by default, or an adapter `timeAxis` supplies an absolute domain, point factors, markers, lifespan copy, and an unfiltered `TIME_ALL` mode |
 
 ### 5.4 Rendering pipeline — unchanged
 

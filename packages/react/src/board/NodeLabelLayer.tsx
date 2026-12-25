@@ -205,6 +205,7 @@ export function NodeLabelLayer() {
       for (const e of entries) {
         const n = e.node
         const m = e.morph
+        if (!palette.timeVisible(n, timeT)) continue
         if (focus && !focus.nodeIds.has(n.id)) continue
         const isChild = !!n.parentId && !n.state.placed
         let open = 1
@@ -497,7 +498,8 @@ export function NodeLabelLayer() {
       drag.lastX = e.clientX
       drag.lastY = e.clientY
       useWorld.getState().moveNode(drag.nodeId, drag.pos)
-      drag.targetId = hitTestDropTarget(e.clientX, e.clientY)
+      const bounds = layer.getBoundingClientRect()
+      drag.targetId = hitTestDropTarget(e.clientX - bounds.left, e.clientY - bounds.top)
     }
 
     const endDrag = (e: PointerEvent) => {

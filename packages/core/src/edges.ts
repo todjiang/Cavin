@@ -15,7 +15,12 @@ import { layoutConfig } from './config'
  * dropped at derive time — deletion is never blocked by a connection.
  */
 
-export interface CavinEdge {
+export interface EdgeDetails {
+  strength?: number
+  properties?: Record<string, string | number | boolean>
+}
+
+export interface CavinEdge extends EdgeDetails {
   id: string
   from: string
   to: string

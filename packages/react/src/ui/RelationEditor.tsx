@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { CavinNode } from '@cavin/core'
-import { labelOf, tagsOf } from '@cavin/core'
+import { EdgeFields, readDetails } from './EdgeFields'
+import { isA, labelOf, tagsOf, validateRelation } from '@cavin/core'
 import { useCavin } from '../context'
 
 /** Minimal typed-relation editor. The command layer remains the only place
@@ -10,7 +11,9 @@ export function RelationEditor({ node }: { node: CavinNode }) {
   const world = useWorld((state) => state.world)
   const connectNodes = useWorld((state) => state.connectNodes)
   const ontology = adapter.ontology
-  const relations = ontology?.relations ?? []
+  const source = adapter.typeOf?.(node)
+  const relations = ontology && source
+    ? ontology.relations.filter((r) => isA(ontology, source, r.domain)) : []
 
   const [open, setOpen] = useState(false)
   const [predicate, setPredicate] = useState(relations[0]?.id ?? '')
@@ -24,23 +27,28 @@ export function RelationEditor({ node }: { node: CavinNode }) {
     setQuery('')
   }, [node.id])
 
-  if (!ontology || node.state.locked) return null
+  if (!ontology || !relations.length || node.state.locked) return null
 
   const relation = relations.find((item) => item.id === predicate)
   const target = world.nodeById.get(targetId)
   const normalizedQuery = query.trim().toLowerCase()
-  const candidates = world.nodes.filter(
+  const linked = new Set((open ? world.edgesByNode.get(node.id) ?? [] : [])
+    .filter((e) => e.kind === 'confirmed' && e.from === node.id && e.predicate === predicate)
+    .map((e) => e.to))
+  const classLabel = (id: string) => ontology.classes.find((item) => item.id === id)?.label ?? id
+  const candidates = !open ? [] : world.nodes.filter(
     (candidate) =>
-      candidate.id !== node.id &&
+      validateRelation(world.nodeById, { from: node.id, to: candidate.id, predicate }, adapter).ok &&
+      !linked.has(candidate.id) &&
       (!normalizedQuery ||
         labelOf(adapter, candidate).toLowerCase().includes(normalizedQuery) ||
         candidate.groupPath.some((group) => group.toLowerCase().includes(normalizedQuery)) ||
         tagsOf(adapter, candidate).some((tag) => tag.toLowerCase().includes(normalizedQuery))),
   )
 
-  const connect = () => {
+  const connect = (form: HTMLFormElement) => {
     if (!target || !relation) return
-    const result = connectNodes(node.id, target.id, relation.id)
+    const result = connectNodes(node.id, target.id, relation.id, readDetails(form, relation))
     if (result.ok) {
       setOpen(false)
       setTargetId('')
@@ -63,11 +71,15 @@ export function RelationEditor({ node }: { node: CavinNode }) {
             className="detail-input"
             aria-label="Relation type"
             value={predicate}
-            onChange={(event) => setPredicate(event.target.value)}
+            onChange={(event) => {
+              setPredicate(event.target.value)
+              setTargetId('')
+              setQuery('')
+            }}
           >
             {relations.map((item) => (
               <option key={item.id} value={item.id}>
-                {item.label} · {item.domain} → {item.range}
+                {item.label} · {classLabel(item.domain)} → {classLabel(item.range)}
               </option>
             ))}
           </select>
@@ -100,7 +112,7 @@ export function RelationEditor({ node }: { node: CavinNode }) {
               </button>
             ))}
             {candidates.length === 0 && (
-              <div className="detail-empty">no matching {adapter.noun}s</div>
+              <div className="detail-empty">No available {relation && classLabel(relation.range)} targets</div>
             )}
           </div>
           {relation && target && (
@@ -108,14 +120,20 @@ export function RelationEditor({ node }: { node: CavinNode }) {
               {labelOf(adapter, node)} —{relation.label}→ {labelOf(adapter, target)}
             </div>
           )}
+          <form key={predicate} onSubmit={(event) => {
+            event.preventDefault()
+            connect(event.currentTarget)
+          }}>
+          {relation && <EdgeFields relation={relation} />}
           <div className="detail-actions">
-            <button className="detail-btn primary" disabled={!relation || !target} onClick={connect}>
+            <button className="detail-btn primary" disabled={!relation || !target}>
               Connect
             </button>
-            <button className="detail-btn" onClick={() => setOpen(false)}>
+            <button type="button" className="detail-btn" onClick={() => setOpen(false)}>
               Cancel
             </button>
           </div>
+          </form>
         </div>
       )}
     </div>

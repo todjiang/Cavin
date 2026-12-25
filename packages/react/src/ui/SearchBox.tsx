@@ -17,6 +17,7 @@ const MAX_RESULTS = 8
 export function SearchBox() {
   const { adapter, view: useView, world: useWorld, config, keymap } = useCavin()
   const select = useView((s) => s.select)
+  const timeT = useView((s) => s.timeT)
   const world = useWorld((s) => s.world)
   const palette = useMemo(() => buildPalette(adapter, world, config), [adapter, world, config])
   const inputRef = useRef<HTMLInputElement>(null)
@@ -53,13 +54,14 @@ export function SearchBox() {
     if (!q) return []
     const timeKey = (n: CavinNode) => timeOf(adapter, n) ?? -Infinity
     return world.nodes
+      .filter((n) => palette.timeVisible(n, timeT))
       .map((n) => ({ n, s: score(n, q) }))
       .filter((r) => r.s > 0)
       .sort((a, b) => b.s - a.s || timeKey(b.n) - timeKey(a.n) || a.n.id.localeCompare(b.n.id))
       .slice(0, MAX_RESULTS)
       .map((r) => r.n)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query, world, adapter])
+  }, [query, world, adapter, palette, timeT])
 
   useEffect(() => {
     setActive(0)

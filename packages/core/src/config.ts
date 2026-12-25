@@ -132,6 +132,7 @@ export interface LayoutConfig {
     arcBend: number
     /** Selection spotlight: alpha/width for edges touching the selected node. */
     spotlightAlpha: number
+    strengthWidthGain: number
     spotlightWidth: number
     /** Alpha multiplier for unrelated edges (and bundles) while spotlighting. */
     dimFactor: number
@@ -175,6 +176,17 @@ export interface LayoutConfig {
         by alphaBoost at max normalized degree (degree / maxDegree). */
     sizeBoost: number
     alphaBoost: number
+  }
+  explorer: {
+    nodeWidth: number
+    nodeHeight: number
+    branchSize: number
+    centerRows: number
+    columnGap: number
+    rowGap: number
+    padding: number
+    indent: number
+    pageSize: number
   }
   interaction: {
     /** Pointer travel (screen px) before a press becomes a drag. */
@@ -271,6 +283,7 @@ export const layoutConfig: LayoutConfig = {
     arcWidthPerEdge: 1.2,
     arcBend: 0.18,
     spotlightAlpha: 0.95,
+    strengthWidthGain: 2,
     spotlightWidth: 2.5,
     dimFactor: 0.15,
     dotDimFactor: 0.55,
@@ -292,6 +305,17 @@ export const layoutConfig: LayoutConfig = {
   importance: {
     sizeBoost: 1.1,
     alphaBoost: 0.5,
+  },
+  explorer: {
+    nodeWidth: 198,
+    nodeHeight: 64,
+    branchSize: 8,
+    centerRows: 5,
+    columnGap: 94,
+    rowGap: 20,
+    padding: 32,
+    indent: 26,
+    pageSize: 100,
   },
   interaction: {
     dragThreshold: 4,

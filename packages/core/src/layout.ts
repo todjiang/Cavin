@@ -106,7 +106,7 @@ export function deriveWorld<TAttr>(
   // preserving legacy untyped associations verbatim.
   const validConfirmed = adapter.ontology
     ? confirmedEdges.filter(
-        (edge) => !edge.predicate || validateRelation(nodeById, edge, adapter).ok,
+        (edge) => validateRelation(nodeById, edge, adapter).ok,
       )
     : confirmedEdges
   const edges = mergeEdges(validConfirmed, suggested, new Set(nodeById.keys()))

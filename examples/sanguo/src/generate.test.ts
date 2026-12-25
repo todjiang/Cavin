@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { generateSanguoNodes, timeFactorForYear } from './generate'
+import { formatLifeSpan, generateSanguoNodes, isAliveAtYear } from './generate'
 import { CAMPS, ROLES } from './types'
 import type { SanguoNode } from './types'
 
@@ -99,12 +99,23 @@ describe('sanguo demo dataset', () => {
     expect(generateSanguoNodes()).toEqual(nodes)
   })
 
-  it('fades a person in and out around their lifespan', () => {
-    const span = { start: 180, end: 220, peak: 200 }
-    expect(timeFactorForYear(span, 170)).toBe(0)
-    expect(timeFactorForYear(span, 200)).toBe(1)
-    expect(timeFactorForYear(span, 230)).toBe(0)
-    expect(timeFactorForYear(span, 181)).toBeGreaterThan(0)
-    expect(timeFactorForYear(span, 219)).toBeGreaterThan(0)
+  it('includes birth and death years and excludes years outside the lifespan', () => {
+    const span = { start: 190, end: 209, peak: 200 }
+    expect(isAliveAtYear(span, 189)).toBe(false)
+    expect(isAliveAtYear(span, 190)).toBe(true)
+    expect(isAliveAtYear(span, 200)).toBe(true)
+    expect(isAliveAtYear(span, 209)).toBe(true)
+    expect(isAliveAtYear(span, 210)).toBe(false)
+  })
+
+  it('treats unknown lifespan bounds as open and formats partial dates', () => {
+    expect(isAliveAtYear({ end: 209 }, 184)).toBe(true)
+    expect(isAliveAtYear({ end: 209 }, 210)).toBe(false)
+    expect(isAliveAtYear({ start: 190 }, 280)).toBe(true)
+    expect(isAliveAtYear({ start: 190 }, 189)).toBe(false)
+    expect(isAliveAtYear({}, 208)).toBe(true)
+    expect(formatLifeSpan({ start: 190, end: 209 })).toBe('生卒：190–209')
+    expect(formatLifeSpan({ end: 209 })).toBe('生卒：?–209')
+    expect(formatLifeSpan({})).toBe('生卒：不详')
   })
 })

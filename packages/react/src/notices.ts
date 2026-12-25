@@ -59,6 +59,8 @@ export function errorText(noun: string, error: MutationError): string | null {
       return 'Unknown endpoint ontology type'
     case 'invalid-domain':
       return 'Invalid source type for this relation'
+    case 'invalid-details':
+      return 'Check the strength range and relationship properties'
     case 'invalid-range':
       return 'Invalid target type for this relation'
     default:

@@ -51,7 +51,8 @@ genuinely changes what the canvas paints.
   canvas: dots, room walls, edges, cluster blobs), `NodeLabelLayer`
   (imperative-DOM chips with drag/re-parent/edit), `ClusterLabels`, `Minimap`.
 - **`ui/`** — `DetailPanel` (form generated from `adapter.fields`), `SearchBox`,
-  `Hud`, `DimensionSlider` (renders only when the adapter flags a time axis),
+  `Hud`, `DimensionSlider` (renders only when the adapter flags a time axis;
+  supports recency dimming or an adapter-declared absolute point axis),
   `Toast`, `ErrorBoundary`.
 - **Toast copy** — the core returns notice/error *kinds*; this package maps
   them to strings interpolated with `adapter.noun`.

@@ -181,22 +181,20 @@ export function generateSanguoNodes(): SanguoNode[] {
   })
 }
 
-export function smoothstep(a: number, b: number, x: number): number {
-  const t = Math.min(1, Math.max(0, (x - a) / (b - a)))
-  return t * t * (3 - 2 * t)
-}
-
-/** Visibility factor for a person across the year axis. */
-export function timeFactorForYear(span: TimeSpan, year: number, rampYears = 3): number {
-  const fadeIn =
-    span.start === undefined ? 1 : smoothstep(span.start, span.start + rampYears, year)
-  const fadeOut =
-    span.end === undefined ? 1 : 1 - smoothstep(span.end - rampYears, span.end, year)
-  return fadeIn * fadeOut
+/** Whether someone may be alive in a year. Endpoints are inclusive; an
+    unknown birth/death bound is open, so incomplete records are not discarded. */
+export function isAliveAtYear(span: TimeSpan, year: number): boolean {
+  return (span.start === undefined || year >= span.start) &&
+    (span.end === undefined || year <= span.end)
 }
 
 export function formatYear(year: number): string {
   return `${year} 年`
+}
+
+export function formatLifeSpan(span: TimeSpan): string {
+  if (span.start === undefined && span.end === undefined) return '生卒：不详'
+  return `生卒：${span.start ?? '?'}–${span.end ?? '?'}`
 }
 
 export function timeDomainOf(_nodes: SanguoNode[]): [number, number] {

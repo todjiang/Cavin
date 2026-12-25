@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { hsla, groupsByDepth, lodLevels, roomRadiusEase } from '@cavin/core'
-import type { GroupCluster } from '@cavin/core'
+import type { GroupCluster, WorldEdge } from '@cavin/core'
 import { useCavin } from '../context'
 import { paletteMemo } from '../presentation'
 
@@ -21,6 +21,11 @@ export function DotsCanvas() {
     const canvas = ref.current!
     const ctx = canvas.getContext('2d')!
     const { blobs: BLOBS, edges: EDGES, importance: IMPORTANCE } = config
+    const extraWidth = (edge: WorldEdge) => {
+      if (edge.strength === undefined) return 0
+      const scale = adapter.ontology?.relations.find((r) => r.id === edge.predicate)?.strength
+      return scale ? EDGES.strengthWidthGain * (edge.strength - scale.min) / (scale.max - scale.min) : 0
+    }
     const paletteOf = paletteMemo(adapter, config)
     let raf = 0
     // Dirty-check: skip the full redraw while nothing the canvas depends on
@@ -65,7 +70,12 @@ export function DotsCanvas() {
       // suggestions still surface in the detail panel, but not as dashed
       // arcs across the map — they read as noise and are easy to confuse
       // with the parent→child tree.
-      const confirmedEdges = world.edges.filter((e) => e.kind === 'confirmed')
+      const confirmedEdges = world.edges.filter((e) => {
+        if (e.kind !== 'confirmed') return false
+        const a = world.nodeById.get(e.from)
+        const b = world.nodeById.get(e.to)
+        return !!a && !!b && palette.timeVisible(a, timeT) && palette.timeVisible(b, timeT)
+      })
       // The scene IS the frame: one shared morph cache (see the contract on
       // Scene.morphs), one visibility walk, screen positions ready to paint.
       // Cull padding = dot radius. Display positions (constellation-blended)
@@ -206,6 +216,7 @@ export function DotsCanvas() {
       if (lv.dots > 0.01) {
         for (const { node: n, morph: m, offscreen } of entries) {
           if (offscreen) continue
+          if (!palette.timeVisible(n, timeT)) continue
           if (!world.childrenByParent.has(n.id)) continue
           if (focus && !focus.nodeIds.has(n.id)) continue
           const wall = m.roomOpen * (1 - m.pass)
@@ -234,7 +245,7 @@ export function DotsCanvas() {
           if (!n.parentId) continue
           if (focus && (!focus.nodeIds.has(n.id) || !focus.nodeIds.has(n.parentId))) continue
           const parent = world.nodeById.get(n.parentId)
-          if (!parent) continue
+          if (!parent || !palette.timeVisible(n, timeT) || !palette.timeVisible(parent, timeT)) continue
           // A visible unplaced child's ancestors are already in the cache;
           // a placed child's parent may not be — the scene resolves it.
           const cdp = focus ? dispOf(n.id) : m.pos
@@ -294,7 +305,7 @@ export function DotsCanvas() {
           grad.addColorStop(0, hsla(palette.nodeHue(na), alpha, config))
           grad.addColorStop(1, hsla(palette.nodeHue(nb), alpha, config))
           ctx.strokeStyle = grad
-          ctx.lineWidth = 1.5
+          ctx.lineWidth = 1.5 + extraWidth(e)
           ctx.beginPath()
           ctx.moveTo(x1, y1)
           ctx.quadraticCurveTo(cx, cy, x2, y2)
@@ -309,7 +320,7 @@ export function DotsCanvas() {
           grad.addColorStop(0, hsla(palette.nodeHue(na), alpha, config))
           grad.addColorStop(1, hsla(palette.nodeHue(nb), alpha, config))
           ctx.strokeStyle = grad
-          ctx.lineWidth = EDGES.spotlightWidth
+          ctx.lineWidth = EDGES.spotlightWidth + extraWidth(e)
           ctx.beginPath()
           ctx.moveTo(x1, y1)
           ctx.quadraticCurveTo(cx, cy, x2, y2)
@@ -349,6 +360,7 @@ export function DotsCanvas() {
         const rScale = Math.sqrt(cam.zoom)
         const maxDeg = world.maxDegree || 1
         const drawDot = (n: Parameters<typeof palette.nodeColor>[0], pos: [number, number]) => {
+          if (!palette.timeVisible(n, timeT)) return
           const x = sx(pos[0])
           const y = sy(pos[1])
           if (x < -8 || x > w + 8 || y < -8 || y > h + 8) return

@@ -15,6 +15,8 @@ export interface ViewStoreOptions {
   /** The resolved config for this canvas (defaults deep-merged with the
       host's overrides). Seeds minZoom/maxZoom and the LOD/font defaults. */
   config?: LayoutConfig
+  /** Initial normalized time position; absolute axes may pass TIME_ALL (-1). */
+  initialTimeT?: number
   /** localStorage key for persisted view tuning (LOD sliders, font). Omit →
       tuning is session-only. */
   storageKey?: string
@@ -32,7 +34,7 @@ export interface ViewState {
   zRooms: number
   /** Zoom at which full cards appear. */
   zCards: number
-  /** Time-dimension slider 0..1 (0 = all eras bright, 1 = only the newest). */
+  /** Recency slider 0..1; absolute axes also accept TIME_ALL (-1) for no filter. */
   timeT: number
   /** Base node-label font size (px); child/room chips offset from it by the
       deltas in the resolved config. Runtime knob over the config default. */
@@ -63,7 +65,7 @@ export function createViewStore(options: ViewStoreOptions = {}): ViewStore {
   const defaultTuning = (): Tuning => ({
     zRooms: config.lod.zRooms,
     zCards: config.lod.zCards,
-    timeT: 0,
+    timeT: options.initialTimeT ?? 0,
     labelFont: config.labels.fontSize,
   })
 

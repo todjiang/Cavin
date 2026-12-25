@@ -1,8 +1,15 @@
 # Cavin
 
+Run `npm run dev` and choose **Schema designer** or append `?designer` to the local URL.
+Start with the service map or choose **Start blank**. Define your entity types, fields,
+and connections, then choose **Apply & open canvas**. See the
+[designer walkthrough](docs/relationship-views.md#visual-schema-designer).
+
 A spatial canvas for **progressive data editing**: browse a machine-organized dataset as a zoomable map of clusters and rooms-within-rooms, then refine it by direct manipulation — drag to move, drop onto a node to re-parent, lock to confirm. Zoom *is* the granularity axis; locking *is* the human-confirmation signal.
 
 Cavin is a **generic, data-pluggable framework**: a headless, schema-agnostic core plus an embeddable React canvas. Hosts plug in any dataset by writing one `SchemaAdapter`. See [`docs/architecture-generic-framework.md`](docs/architecture-generic-framework.md) for the full design.
+
+Explore [custom relationship views](docs/relationship-views.md) with `npm run dev:tasks`. Append `?domain=project` or `?domain=game` to the local URL. Select an entity and expand **Relationship levels** to follow dependencies or character lineages.
 
 ## Repository layout (npm workspaces)
 

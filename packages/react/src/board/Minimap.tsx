@@ -112,6 +112,7 @@ export function Minimap() {
         ctx.fill()
       }
       for (const n of world.nodes) {
+        if (!palette.timeVisible(n, timeT)) continue
         ctx.globalAlpha = 0.25 + 0.75 * palette.timeDim(n, timeT)
         ctx.fillStyle = palette.nodeColor(n)
         ctx.fillRect(toMapX(n.position[0]) - 0.5, toMapY(n.position[1]) - 0.5, 1.4, 1.4)
@@ -155,9 +156,6 @@ export function Minimap() {
         )
       }
 
-      // The viewport rectangle comes from the frame holder's viewport — the
-      // same source every other layer reads — so an embedded canvas smaller
-      // than the window draws the rectangle correctly.
       const vp = frame.getViewport()
       const vw = (vp.w || window.innerWidth) / cam.zoom
       const vh = (vp.h || window.innerHeight) / cam.zoom

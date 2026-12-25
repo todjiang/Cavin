@@ -1,12 +1,12 @@
 import type { CavinNode, SchemaAdapter } from '@cavin/core'
+import { formatLifeSpan, formatYear, isAliveAtYear } from './generate'
 import { sanguoOntology } from './ontology'
 import type { Camp, Role, SanguoAttrs, SanguoNode } from './types'
-import { CAMPS, ROLES } from './types'
+import { CAMPS, ROLES, TIME_DOMAIN, TIMELINE_EVENTS } from './types'
 
 /**
- * The sanguo data plug. Grouping is camp → role; the time axis is a
- * person's peak year (184–280), so the framework's time-dimension slider
- * scrubs Chinese history instead of wall-clock dates.
+ * The sanguo data plug. Grouping is camp → role; `peakYear` remains the
+ * scalar time field for ranking, while the absolute axis filters by lifespan.
  */
 
 function isFiniteNum(v: unknown): v is number {
@@ -24,6 +24,10 @@ export const sanguoAdapter: SchemaAdapter<SanguoAttrs> = {
   noun: 'person',
 
   ontology: sanguoOntology,
+  relationshipViews: [
+    { label: '人物关系', levels: ['直接关系', '二度关系', '三度关系'] },
+    { label: '师承', direction: 'outgoing', predicates: ['mentorOf'], levels: ['弟子', '再传弟子'] },
+  ],
   typeOf(node) {
     return node.attributes.role === '君主' ? 'Ruler' : 'Person'
   },
@@ -44,6 +48,20 @@ export const sanguoAdapter: SchemaAdapter<SanguoAttrs> = {
     { key: 'tags', label: 'Tags', kind: 'tags' },
     { key: 'peakYear', label: 'Peak year', kind: 'readonly', time: true },
   ],
+
+  timeAxis: {
+    label: '历史时间轴',
+    allLabel: '全部',
+    domain: TIME_DOMAIN,
+    step: 1,
+    markers: TIMELINE_EVENTS.map((event) => ({ value: event.year, label: event.label })),
+    factorOf: (node, year) => (isAliveAtYear(node.attributes.timeSpan, year) ? 1 : 0),
+    formatValue: formatYear,
+    formatNode: (node) =>
+      `${formatLifeSpan(node.attributes.timeSpan)}${node.attributes.approximate ? '（年份存疑）' : ''}`,
+    formatStatus: (_year, visible, total) =>
+      `可能在世 ${visible} / ${total} · 缺失年份按开放边界计`,
+  },
 
   validate(raw) {
     if (!raw || typeof raw !== 'object') return null

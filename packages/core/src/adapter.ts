@@ -1,3 +1,4 @@
+import type { RelationshipView } from './relationships'
 import type { OntologySchema } from './ontology'
 import type { CavinNode } from './types'
 
@@ -29,6 +30,33 @@ export interface FieldDescriptor<TAttr = unknown> {
   /** Flags the (numeric) field that drives the time-dimension slider.
       Exactly one field should carry it; the slider renders only when set. */
   time?: boolean
+  /** Timeline rendering. Timestamps are Unix milliseconds. */
+  timeFormat?: 'timestamp' | 'year'
+}
+
+export interface TimeAxisMarker {
+  value: number
+  label: string
+}
+
+/** Optional absolute point-in-time behavior layered over a flagged time field.
+    Without it, the React slider keeps its original recency-dimming semantics. */
+export interface TimeAxis<TAttr = unknown> {
+  /** Fixed absolute domain, e.g. [184, 280] for a historical dataset. */
+  domain: [number, number]
+  /** Absolute input/snapping step; defaults to 1. */
+  step?: number
+  label?: string
+  /** Copy for the unfiltered `TIME_ALL` mode; defaults to "all". */
+  allLabel?: string
+  markers?: TimeAxisMarker[]
+  /** Presentation factor at the selected absolute value; 0 hides the node. */
+  factorOf(node: CavinNode<TAttr>, value: number): number
+  formatValue?(value: number): string
+  /** Extra temporal readout for the detail panel, e.g. a lifespan. */
+  formatNode?(node: CavinNode<TAttr>): string | undefined
+  /** Status copy for the slider's visible/total counts. */
+  formatStatus?(value: number, visible: number, total: number): string
 }
 
 export interface SchemaAdapter<TAttr = unknown> {
@@ -48,6 +76,12 @@ export interface SchemaAdapter<TAttr = unknown> {
 
   /** Field descriptors driving the detail panel, search, and validation. */
   fields: FieldDescriptor<TAttr>[]
+  /** Optional per-class fields in addition to the shared fields. */
+  extraFieldsOf?(node: CavinNode<TAttr>): FieldDescriptor<TAttr>[]
+
+  /** Optional absolute point-in-time axis. Requires one `time: true` field;
+      omit to retain the default normalized recency-dimming slider. */
+  timeAxis?: TimeAxis<TAttr>
 
   /** Decode/validate a persisted record. Returns null to drop malformed
       data — never throws. Also the migration seam: hosts accepting a legacy
@@ -64,6 +98,8 @@ export interface SchemaAdapter<TAttr = unknown> {
 
   /** Optional semantic schema. Spatial groupPath remains independent. */
   ontology?: OntologySchema
+  /** Optional named traversals in the selected entity panel. */
+  relationshipViews?: readonly RelationshipView[]
   /** Host-local ontology class id for this instance. */
   typeOf?(node: CavinNode<TAttr>): string | undefined
 }

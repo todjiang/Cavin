@@ -60,12 +60,13 @@ export function timeOf<TAttr>(adapter: SchemaAdapter<TAttr>, node: CavinNode<TAt
   return typeof v === 'number' && Number.isFinite(v) ? v : undefined
 }
 
-/** The data-derived [min, max] domain of the time axis; null when no node
-    carries a finite time value. */
+/** The absolute axis override, or the data-derived [min, max] domain for the
+    default recency axis; null when no node carries a finite time value. */
 export function timeRangeOf<TAttr>(
   nodes: CavinNode<TAttr>[],
   adapter: SchemaAdapter<TAttr>,
 ): [number, number] | null {
+  if (adapter.timeAxis) return adapter.timeAxis.domain
   let min = Infinity
   let max = -Infinity
   for (const n of nodes) {

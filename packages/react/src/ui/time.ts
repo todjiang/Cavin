@@ -4,8 +4,8 @@ import type { CavinNode } from '@cavin/core'
 
 /**
  * Time-axis presentation helpers. The slider and dimming only appear when
- * the adapter flags a numeric field as the time axis; the formatting adapts
- * to the data-derived domain (years vs dates).
+ * the adapter flags a numeric field as the time axis; formatting adapts to
+ * either an absolute domain override or the data-derived recency domain.
  */
 
 /** "2015" for sub-3000-unit spans (years), ISO dates for ms epochs. */

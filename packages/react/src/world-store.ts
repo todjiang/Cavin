@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import type { StoreApi, UseBoundStore } from 'zustand'
 import type {
   CavinEdge,
+  EdgeDetails,
   CavinNode,
   CavinStorage,
   Command,
@@ -96,7 +97,8 @@ export interface WorldState<TAttr = unknown> {
   /** Cascade delete: the node + descendants, minus locked branches. No-op (toast) when locked. */
   removeNode: (id: string) => void
   /** Create a directed semantic relation through the core command funnel. */
-  connectNodes: (from: string, to: string, predicate: string) => MutationResult
+  connectNodes: (from: string, to: string, predicate: string, details?: EdgeDetails) => MutationResult
+  updateEdge: (id: string, details: EdgeDetails) => MutationResult
   /** Promote a machine-suggested connection to human-confirmed (persisted). */
   confirmEdge: (edge: WorldEdge) => void
   /** Remove a confirmed connection. */
@@ -253,8 +255,10 @@ export function createWorldStore<TAttr>(options: WorldStoreOptions<TAttr>): Worl
         dispatch({ type: 'confirmEdge', edge: { ...edge } })
       },
 
-      connectNodes: (from, to, predicate) =>
-        dispatch({ type: 'connect', from, to, predicate }),
+      connectNodes: (from, to, predicate, details) =>
+        dispatch({ type: 'connect', from, to, predicate, details }),
+
+      updateEdge: (id, details) => dispatch({ type: 'updateEdge', id, details }),
 
       unlinkEdge: (id) => {
         dispatch({ type: 'removeEdge', id })

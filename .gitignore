@@ -43,3 +43,6 @@ gui-test-screenshots/
 
 # ZCode workspace
 .zcode/
+
+# Local CodeGraph index
+.codegraph/
